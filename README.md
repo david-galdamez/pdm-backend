@@ -1,17 +1,27 @@
-# 🏃‍♂️ Personal Finance Backend (Go)
+# Shared Finance Backend (Go)
 
-[![CI](https://github.com/Befo0/pdm-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/Befo0/pdm-backend/actions/workflows/ci.yml)
-CI runs on every push/PR: `go vet` + `gofmt` checks, a full build (`go build ./...`), and the test suite against a Postgres service container.
+[![CI](https://github.com/david-galdamez/pdm-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/david-galdamez/pdm-backend/actions/workflows/ci.yml)
 
-Backend for a personal finance mobile app, built with Go, Gin and PostgreSQL.
+Backend for a mobile app that manages personal and shared budgets, built with Go, Gin, PostgreSQL,
+WebSockets and RabbitMQ.
 
-## 📦 Requirements
+- **Shared budgets in real time.** When a member records a transaction, the others see it at once
+  over WebSockets.
+- **Email outside the request.** Shared transactions are published to RabbitMQ, and a separate worker sends
+  the emails. If the broker is down, the API keeps working.
+- **Protected by default.** JWT authentication, access checks on every finance and per-IP limits on
+  login and registration.
+
+CI runs `go vet`, `gofmt`, a full build and the tests against PostgreSQL and RabbitMQ.
+
+## Requirements
 
 - Go 1.25 or newer
 - PostgreSQL ([Neon](https://neon.tech) works well for hosted environments)
+- RabbitMQ and an SMTP server, only to send emails
 - Git
 
-## ⚙️ Environment variables
+## Environment variables
 
 Copy `.env.example` to `.env` and fill it in:
 
@@ -21,6 +31,12 @@ DATABASE_URL=postgres://user:password@your-host.neon.tech:5432/your_database
 JWT_SECRET=super_secret_key_at_least_32_characters
 ENV=development
 ALLOWED_ORIGINS=http://localhost:3000,https://app.example.com
+RABBIT_URL=amqp://guest:guest@localhost:5672/
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_FROM=noreply@example.com
 ```
 
 `ALLOWED_ORIGINS` is the CORS allowlist: a comma-separated list of the exact web
@@ -34,7 +50,7 @@ required when `ENV=production`; in development it falls back to
 1. Clone the repository
 
 ```bash
-git clone git@github.com:Befo0/pdm-backend.git
+git clone git@github.com:david-galdamez/pdm-backend.git
 cd pdm-backend
 ```
 
@@ -59,6 +75,12 @@ go run main.go
 The API listens on http://localhost:8000, with every route below mounted
 under `/api`.
 
+To send emails, start the worker in another terminal:
+
+```bash
+go run ./cmd/emailworker
+```
+
 To drop every table and start over:
 
 ```bash
@@ -69,7 +91,7 @@ This refuses to run when `ENV=production`, and otherwise prints the database
 name and host it's about to wipe and requires you to type the database name
 back to confirm.
 
-## 🐳 Running with Docker
+## Running with Docker
 
 An alternative to the local Go setup above — brings up Postgres, RabbitMQ, the
 app, and the email worker together, no local Go toolchain required.
@@ -162,6 +184,9 @@ Client → middlewares (auth, finance access, rate limit)
        → controllers (bind + validate request)
        → repositories (GORM queries, one DB transaction per write)
        → models (Postgres)
+
+New transaction → memory broker → WebSocket clients of that finance
+                → RabbitMQ → email worker → SMTP
 ```
 
 Once the app moved past the university project stage, the backend went
