@@ -7,7 +7,7 @@ WebSockets and RabbitMQ.
 
 - **Shared budgets in real time.** When a member records a transaction, the others see it at once
   over WebSockets.
-- **Email outside the request.** Transactions are published to RabbitMQ, and a separate worker sends
+- **Email outside the request.** Shared transactions are published to RabbitMQ, and a separate worker sends
   the emails. If the broker is down, the API keeps working.
 - **Protected by default.** JWT authentication, access checks on every finance and per-IP limits on
   login and registration.
